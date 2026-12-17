@@ -195,16 +195,31 @@ att_amend_desc <- function(path = ".",
 
   # Imports ----
   # Find dependencies in namespace and scripts
-  imports <- NULL
+  imports_ns <- NULL
   if (path.n != "") {
-    imports <- unique(c(imports, att_from_namespace(path.n, document = document)))
+    imports_ns <- att_from_namespace(path.n, document = document)
   }
+  imports_r <- NULL
   if (!identical(dir.r, "")) {
     # Look for R scripts
-    imports <- unique(c(imports, att_from_rscripts(dir.r)))
+    imports_r <- att_from_rscripts(dir.r)
     # Look for Rmd, in case in a bookdown
     # imports <- unique(c(imports, att_from_rmds(dir.r, inside_rmd = inside_rmd)))
   }
+  # A standard package stays declared when NAMESPACE imports it, or when
+  # DESCRIPTION already puts it in Depends: Depends attaches it, so the code
+  # may call its functions without `::`, which the scan cannot see.
+  imports <- unique(c(
+    imports_ns,
+    drop_undeclarable_standard(
+      imports_r,
+      keep = c(imports_ns, declared_depends(path.d))
+    )
+  ))
+  # Suggests found in examples, vignettes and tests are compared with every
+  # package the R scripts use, declared or not, so a standard package used in
+  # R/ does not move to Suggests.
+  used_in_r <- unique(c(imports, imports_r))
 
   # Suggests ----
   suggests <- NULL
@@ -212,19 +227,19 @@ att_amend_desc <- function(path = ".",
   # Get suggests in examples and remove if already in imports
   if (!identical(dir.r, "")) {
     ex <- att_from_examples(dir.r = dir.r)
-    suggests <- c(suggests, ex[!ex %in% imports])
+    suggests <- c(suggests, ex[!ex %in% used_in_r])
   }
 
   # Get suggests in vignettes and remove if already in imports
   if (!grepl("^$|^\\s+$$", dir.v)) {
     vg <- att_from_rmds(dir.v, inside_rmd = inside_rmd)
-    suggests <- c(suggests, vg[!vg %in% imports])
+    suggests <- c(suggests, vg[!vg %in% used_in_r])
   }
 
   # Get suggests in tests and remove if already in imports
   if (!grepl("^$|^\\s+$$", dir.t)) {
     tt <- att_from_rscripts(dir.t)
-    suggests <- c(suggests, tt[!tt %in% imports])
+    suggests <- c(suggests, tt[!tt %in% used_in_r])
   }
 
   # Ignore packages ----
