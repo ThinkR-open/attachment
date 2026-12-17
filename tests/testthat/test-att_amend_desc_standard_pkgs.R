@@ -127,3 +127,51 @@ test_that("the standard set is read from the running R", {
     c("glue", "stats")
   )
 })
+
+test_that("a quoted NAMESPACE import keeps the package declared", {
+  dummypackage <- copy_dummy_standard()
+  on.exit(unlink(dirname(dummypackage), recursive = TRUE), add = TRUE)
+
+  cat('importFrom("utils", head)\n', file = file.path(dummypackage, "NAMESPACE"), append = TRUE)
+  write_r(dummypackage, file = "globals.R", lines = 'utils::globalVariables(c("x"))')
+  amend_quietly(dummypackage)
+
+  expect_true("utils" %in% deps_of(dummypackage, type = "Imports"))
+})
+
+test_that("att_from_namespace() reads every import directive as R does", {
+  ns <- tempfile("NAMESPACE")
+  on.exit(unlink(ns), add = TRUE)
+  writeLines(c(
+    "export(f)",
+    'importFrom("utils", head)',
+    "importFrom( stats , median )",
+    "import(glue, magrittr)",
+    "importClassesFrom(methods, representation)",
+    "importMethodsFrom(Matrix, show)"
+  ), con = ns)
+
+  expect_setequal(
+    att_from_namespace(ns, document = FALSE),
+    c("utils", "stats", "glue", "magrittr", "methods", "Matrix")
+  )
+})
+
+test_that("a standard package declared in Depends stays in Depends", {
+  dummypackage <- copy_dummy_standard()
+  on.exit(unlink(dirname(dummypackage), recursive = TRUE), add = TRUE)
+
+  d <- desc::desc(file = file.path(dummypackage, "DESCRIPTION"))
+  d$set_dep("grid", type = "Depends")
+  d$write()
+  # the scan sees grid::, not the unqualified call: only Depends makes
+  # grid.rect() reachable, so grid must not be dropped
+  write_r(
+    dummypackage,
+    file = "grid_use.R",
+    lines = c("f <- function() {", "  grid::grid.newpage()", "  grid.rect()", "}")
+  )
+  amend_quietly(dummypackage)
+
+  expect_true("grid" %in% deps_of(dummypackage, type = "Depends"))
+})

@@ -31,3 +31,22 @@ drop_undeclarable_standard <- function(pkgs, keep = NULL) {
   undeclared_ok <- setdiff(standard_packages_usable_undeclared(), keep)
   pkgs[!pkgs %in% undeclared_ok]
 }
+
+# Packages DESCRIPTION declares in Depends, R excluded. Empty when there is no
+# DESCRIPTION yet or when it cannot be read.
+declared_depends <- function(path.d) {
+  if (!file.exists(path.d)) {
+    return(character(0))
+  }
+  deps <- tryCatch(
+    desc::desc_get_deps(file = path.d),
+    error = function(e) {
+      NULL
+    }
+  )
+  if (is.null(deps)) {
+    return(character(0))
+  }
+
+  setdiff(deps$package[deps$type == "Depends"], "R")
+}

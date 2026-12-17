@@ -206,9 +206,15 @@ att_amend_desc <- function(path = ".",
     # Look for Rmd, in case in a bookdown
     # imports <- unique(c(imports, att_from_rmds(dir.r, inside_rmd = inside_rmd)))
   }
+  # A standard package stays declared when NAMESPACE imports it, or when
+  # DESCRIPTION already puts it in Depends: Depends attaches it, so the code
+  # may call its functions without `::`, which the scan cannot see.
   imports <- unique(c(
     imports_ns,
-    drop_undeclarable_standard(imports_r, keep = imports_ns)
+    drop_undeclarable_standard(
+      imports_r,
+      keep = c(imports_ns, declared_depends(path.d))
+    )
   ))
   # Suggests found in examples, vignettes and tests are compared with every
   # package the R scripts use, declared or not, so a standard package used in
