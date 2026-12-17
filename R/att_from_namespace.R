@@ -42,6 +42,10 @@ att_from_namespace <- function(path = "NAMESPACE", document = TRUE, clean = TRUE
       roxygen2::load_pkgload(path = path)
     })
   }
+  parsed <- ns_imports_parsed(path)
+  if (!is.null(parsed)) {
+    return(parsed)
+  }
   base <- try(readLines(path), silent = TRUE)
   base <- try(base[!grepl("^#|^$", base)], silent = TRUE)
   # base <- try(read.table(path)[["V1"]], silent = TRUE)
@@ -56,4 +60,35 @@ att_from_namespace <- function(path = "NAMESPACE", document = TRUE, clean = TRUE
     out <- NULL
   }
   c(out, NULL)
+}
+
+# Packages imported by a NAMESPACE file, read by R's own parser
+# (`parseNamespaceFile()`), so quoted names, spaces, several packages in one
+# `import()`, `importClassesFrom()` and `importMethodsFrom()` are all seen, as
+# R itself sees them. The file may carry any name, while the parser reads a
+# file called NAMESPACE in a package directory: it is copied there first.
+# Returns NULL when R cannot parse the file, and the caller falls back to
+# reading the lines.
+ns_imports_parsed <- function(path) {
+  pkg_dir <- file.path(tempfile("nsparse"), "pkg")
+  dir.create(pkg_dir, recursive = TRUE)
+  on.exit(unlink(dirname(pkg_dir), recursive = TRUE), add = TRUE)
+  file.copy(path, file.path(pkg_dir, "NAMESPACE"))
+
+  ns <- tryCatch(
+    parseNamespaceFile("pkg", package.lib = dirname(pkg_dir)),
+    error = function(e) {
+      NULL
+    }
+  )
+  if (is.null(ns)) {
+    return(NULL)
+  }
+
+  entries <- c(ns$imports, ns$importClasses, ns$importMethods)
+  pkgs <- vapply(entries, function(x) {
+    as.character(x[[1]])
+  }, character(1))
+
+  unique(pkgs)
 }
