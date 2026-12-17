@@ -1,5 +1,5 @@
 # Standard packages that package code may call with `::` without declaring
-# them, READ FROM THE RUNNING R rather than written down here.
+# them.
 #
 # This mirrors R CMD check (`tools:::.check_packages_used()`): a `pkg::fun`
 # call is accepted when `pkg` is one of the packages of priority "base", except
@@ -14,11 +14,29 @@
 # "Namespace in Imports field not imported from: 'utils'". Since R 4.2.0 this
 # NOTE also shows under --as-cran, hence under devtools::check().
 standard_packages_usable_undeclared <- function() {
-  base_priority <- rownames(
-    utils::installed.packages(lib.loc = .Library, priority = "base")
-  )
-  setdiff(base_priority, c("base", "methods", "stats4"))
+  setdiff(base_priority_packages(), c("base", "methods", "stats4"))
 }
+
+# The packages of priority "base". Never from installed.packages(): CRAN
+# refuses it in package code, as it reads several files per installed package.
+# Since R 4.4.0, `tools::standard_package_names()` gives the list. Before, the
+# list is written here; it is the same from R 3.5 to 4.6. The export is
+# fetched by name so that R CMD check on an older R does not report a missing
+# object.
+base_priority_packages <- function() {
+  if ("standard_package_names" %in% getNamespaceExports("tools")) {
+    standard_package_names <- getExportedValue("tools", "standard_package_names")
+    return(standard_package_names()$base)
+  }
+
+  BASE_PRIORITY_BEFORE_R_4_4
+}
+
+BASE_PRIORITY_BEFORE_R_4_4 <- c(
+  "base", "compiler", "datasets", "graphics", "grDevices", "grid",
+  "methods", "parallel", "splines", "stats", "stats4", "tcltk", "tools",
+  "utils"
+)
 
 # Removes from `pkgs` the standard packages that need no declaration, except
 # those in `keep`. `keep` holds the packages imported in NAMESPACE: R refuses

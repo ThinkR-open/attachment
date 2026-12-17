@@ -128,6 +128,35 @@ test_that("the standard set is read from the running R", {
   )
 })
 
+test_that("the list written for R < 4.4 is the one R gives", {
+  skip_if_not(
+    "standard_package_names" %in% getNamespaceExports("tools"),
+    "tools::standard_package_names() needs R >= 4.4.0"
+  )
+  standard_package_names <- getExportedValue("tools", "standard_package_names")
+
+  expect_setequal(BASE_PRIORITY_BEFORE_R_4_4, standard_package_names()$base)
+})
+
+test_that("package code never calls installed.packages()", {
+  # CRAN refused attachment 0.3.0 for it (2022-09-15): it reads several
+  # files per installed package
+  # the sources sit two levels up when the tests run from the source tree;
+  # R CMD check runs them from a copy without R/, hence the skip
+  r_files <- list.files(
+    testthat::test_path("..", "..", "R"),
+    pattern = "[.][Rr]$",
+    full.names = TRUE
+  )
+  skip_if(length(r_files) == 0, "R/ sources not available")
+
+  code <- unlist(lapply(r_files, readLines))
+  code <- code[!grepl("^\\s*#", code)]
+
+  expect_gt(length(code), 100)
+  expect_false(any(grepl("installed[.]packages\\(", code)))
+})
+
 test_that("a quoted NAMESPACE import keeps the package declared", {
   dummypackage <- copy_dummy_standard()
   on.exit(unlink(dirname(dummypackage), recursive = TRUE), add = TRUE)
