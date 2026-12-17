@@ -1,3 +1,21 @@
+# attachment (development version)
+
+## Bug fixes
+
+- `att_amend_desc()` no longer declares in `Imports` a standard package that
+  the code only calls with `::`, such as utils, stats, tools or graphics.
+  R CMD check accepts those calls without a declaration, and counts a declared
+  `Imports` entry as used only when NAMESPACE imports it or a function body
+  calls it. `utils::globalVariables()` at the top level of `R/globals.R`, the
+  form `checkhelper::fix_globals()` writes, is neither: the declared utils
+  raised "Namespace in Imports field not imported from: 'utils'". Since R 4.2.0
+  this NOTE also shows under `--as-cran`, hence under `devtools::check()`;
+  before that, `--as-cran` switched the test off. A standard package imported
+  in NAMESPACE stays declared, as do methods and stats4, which R CMD check
+  still wants declared. The list of standard packages is read from the running
+  R. On a package that calls `stats::` or `utils::` in its functions without
+  importing them, the next run removes them from `Imports`.
+
 # attachment 1.2.0
 
 ## Bug fixes
