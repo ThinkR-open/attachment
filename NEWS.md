@@ -13,8 +13,10 @@
   before that, `--as-cran` switched the test off. A standard package imported
   in NAMESPACE stays declared, as do methods and stats4, which R CMD check
   still wants declared, and a standard package already in `Depends`, which the
-  code may call without `::`. The list of standard packages is read from the
-  running R. On a package that calls `stats::` or `utils::` in its functions
+  code may call without `::`. The list of standard packages comes from
+  `tools::standard_package_names()` on R >= 4.4.0 and from a fixed list
+  before, never from `installed.packages()`, which CRAN refuses in package
+  code. On a package that calls `stats::` or `utils::` in its functions
   without importing them, the next run removes them from `Imports`.
 - `att_from_namespace()` reads NAMESPACE with R's own parser,
   `parseNamespaceFile()`, and falls back to reading the lines only when R
